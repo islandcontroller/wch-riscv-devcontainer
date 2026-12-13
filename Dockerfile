@@ -27,9 +27,9 @@ RUN apt-get update && \
 WORKDIR /tmp
 
 #- CMake -----------------------------------------------------------------------
-ARG CMAKE_VERSION=4.4.2
+ARG CMAKE_VERSION=4.5.1
 ARG CMAKE_URL="https://github.com/Kitware/CMake/releases/download/v$CMAKE_VERSION/cmake-$CMAKE_VERSION-linux-x86_64.tar.gz"
-ARG CMAKE_HASH="3ada9a3f5d8a85413579bdd0ea6aa8e8da86efdd6d15c91a1afa517f2021956c"
+ARG CMAKE_HASH="83b71181fb62b4fe8f26067a9321448572e7a43bd04ff6c7f54a24c33698f16d"
 
 # Download and install package
 RUN curl -sLO ${CMAKE_URL} && \
@@ -46,13 +46,14 @@ RUN ln -s ${DOTNET_INSTALL_DIR}/dotnet-info.sh ${DOTNET_INSTALL_DIR}/dotnet
 ENV PATH=$PATH:${DOTNET_INSTALL_DIR}
 
 #- Mounriver Toolchain & Debugger ----------------------------------------------
-ARG MOUNRIVER_VERSION=250
+ARG MOUNRIVER_VERSION=300
 ARG MOUNRIVER_URL="/tmp/MounRiverStudio_Linux_X64_V${MOUNRIVER_VERSION}.tar.xz"
-ARG MOUNRIVER_MD5="b2dcd07209b17d214723181fdfa8098b"
+ARG MOUNRIVER_MD5="7370b1d58b9f3b160d3d2a19c9e3f8ef"
 ARG MOUNRIVER_OPENOCD_INSTALL_DIR="/opt/openocd"
 ARG MOUNRIVER_TOOLCHAIN_INSTALL_DIR="/opt/gcc-riscv-none-elf"
 ARG MOUNRIVER_RULES_INSTALL_DIR="/opt/wch/rules"
 ARG MOUNRIVER_FIRMWARE_INSTALL_DIR="/opt/wch/firmware"
+ARG MOUNRIVER_AGENT_INSTALL_DIR="/opt/wch/agent"
 ARG MOUNRIVER_SVD_INSTALL_DIR="/opt/wch/svd"
 
 # Download and install package
@@ -62,14 +63,14 @@ RUN mkdir -p ${MOUNRIVER_RULES_INSTALL_DIR} && \
     mkdir -p ${MOUNRIVER_SVD_INSTALL_DIR} && \
     echo "${MOUNRIVER_MD5} $(basename ${MOUNRIVER_URL})" | md5sum -c - && \
     MOUNRIVER_TMP=$(mktemp -d) && \
-    tar -xf $(basename "${MOUNRIVER_URL}") -C $MOUNRIVER_TMP --strip-components 1 && \
+    tar -xf $(basename "${MOUNRIVER_URL}") -C $MOUNRIVER_TMP --strip-components 0 && \
     rm $(basename "${MOUNRIVER_URL}") && \
     mv $MOUNRIVER_TMP/beforeinstall/lib* /usr/lib/ && ldconfig && \
     mv $MOUNRIVER_TMP/beforeinstall/*.rules ${MOUNRIVER_RULES_INSTALL_DIR} && \
     mv $MOUNRIVER_TMP/MRS-linux-x64/resources/app/resources/linux/components/WCH/Toolchain/RISC-V\ Embedded\ GCC15 ${MOUNRIVER_TOOLCHAIN_INSTALL_DIR}/wch && \
     rm $MOUNRIVER_TMP/MRS-linux-x64/resources/app/resources/linux/components/WCH/OpenOCD/OpenOCD/bin/wch-arm.cfg && \
     mv $MOUNRIVER_TMP/MRS-linux-x64/resources/app/resources/linux/components/WCH/OpenOCD/OpenOCD ${MOUNRIVER_OPENOCD_INSTALL_DIR} && \
-    mv $MOUNRIVER_TMP/MRS-linux-x64/resources/app/resources/linux/components/WCH/Others/Firmware_Link/default ${MOUNRIVER_FIRMWARE_INSTALL_DIR} && \
+    #mv $MOUNRIVER_TMP/MRS-linux-x64/resources/app/resources/linux/components/WCH/Others/Firmware_Link/default ${MOUNRIVER_FIRMWARE_INSTALL_DIR} && \
     for i in $(find $MOUNRIVER_TMP/MRS-linux-x64/resources/app/resources/linux/components/WCH/SDK/default/RISC-V/ -name *.svd | uniq); do mv $i ${MOUNRIVER_SVD_INSTALL_DIR}; done && \
     rm -rf $MOUNRIVER_TMP
 COPY gcc-riscv-none-elf.cmake ${MOUNRIVER_TOOLCHAIN_INSTALL_DIR}
@@ -90,6 +91,18 @@ ARG MOUNRIVER_LEGACY_TOOLCHAIN_INSTALL_DIR="/opt/gcc-riscv-none-embed"
 COPY path-info.sh ${MOUNRIVER_LEGACY_TOOLCHAIN_INSTALL_DIR}/bin/path-info.sh
 ENV MOUNRIVER_TOOLCHAIN_INSTALL_DIR=${MOUNRIVER_TOOLCHAIN_INSTALL_DIR}
 RUN for i in $(ls ${MOUNRIVER_TOOLCHAIN_INSTALL_DIR}/bin/riscv-none-elf-*); do k=$(echo "$i" | sed s/-elf/-embed/g); ln -s ${MOUNRIVER_LEGACY_TOOLCHAIN_INSTALL_DIR}/bin/path-info.sh $k; done
+
+#- Firmware files --------------------------------------------------------------
+ARG FIRMWARE_VERSION=45
+ARG FIRMWARE_URL="/tmp/FirmwareV${FIRMWARE_VERSION}.zip"
+ARG FIRMWARE_MD5="ace6c5d4b3d2134f3b7a576e87c3d36e"
+ARG FIRMWARE_INSTALL_DIR=${MOUNRIVER_FIRMWARE_INSTALL_DIR}
+
+# Install package
+COPY FirmwareV${FIRMWARE_VERSION}.zip /tmp
+RUN echo "${FIRMWARE_MD5} $(basename ${FIRMWARE_URL})" | md5sum -c - && \
+    unzip ${FIRMWARE_URL} -d ${FIRMWARE_INSTALL_DIR} && \
+    rm -rf ${FIRMWARE_URL}
 
 #- ISP flashing tool -----------------------------------------------------------
 ARG ISPTOOL_VERSION=0.3.0
